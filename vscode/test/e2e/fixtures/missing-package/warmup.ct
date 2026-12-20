@@ -1,1 +1,4 @@
+// TEMPORARY: exists only to work around a lost stamp-touch race in ct's content
+// mapper (see suite.js, 'missing-package'). It is being fixed in cloudticon/ct.
+// Once a ct with the fix is on master, delete this file and the warm-up in suite.js.
 export const warm: number = Values.port;

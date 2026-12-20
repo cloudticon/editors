@@ -6,7 +6,7 @@
 // Env: CT_BIN (required), NATIVE_PREVIEW_VERSION (default 1.1.0),
 // VSCODE_VERSION (default stable), E2E_FIXTURES (comma separated subset).
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -54,16 +54,36 @@ const vscodeExecutablePath = await downloadAndUnzipVSCode({
 const [cli, ...cliArgs] = resolveCliArgsFromVSCodeExecutablePath(vscodeExecutablePath);
 
 const extensionsDir = join(cacheRoot, `extensions-native-preview-${nativePreviewVersion}`);
-if (!existsSync(extensionsDir)) {
+const hasNativePreview = (dir) =>
+  existsSync(dir) && readdirSync(dir).some((n) => n.startsWith('typescriptteam.native-preview-'));
+if (!hasNativePreview(extensionsDir)) {
+  // Install into a temp dir and rename on success, so a failed install never leaves a half-filled cache.
+  rmSync(extensionsDir, { recursive: true, force: true });
   mkdirSync(cacheRoot, { recursive: true });
+  const installDir = `${extensionsDir}.tmp`;
+  rmSync(installDir, { recursive: true, force: true });
   const vsix = join(cacheRoot, `native-preview-${nativePreviewVersion}-${targetPlatform}.vsix`);
   await downloadNativePreview(vsix);
-  run(cli, [...cliArgs, '--extensions-dir', extensionsDir, '--install-extension', vsix]);
+  run(cli, [...cliArgs, '--extensions-dir', installDir, '--install-extension', vsix]);
+  if (!readdirSync(installDir).some((n) => n.startsWith('typescriptteam.native-preview-'))) {
+    throw new Error(`native-preview was not installed into ${installDir}`);
+  }
+  renameSync(installDir, extensionsDir);
 }
 
 const fixturesDir = join(here, 'fixtures');
 const only = process.env.E2E_FIXTURES?.split(',').filter(Boolean);
-const fixtures = readdirSync(fixturesDir).filter((f) => !only || only.includes(f));
+const available = readdirSync(fixturesDir);
+const unknown = (only ?? []).filter((f) => !available.includes(f));
+if (unknown.length) {
+  console.error(`Unknown fixture(s): ${unknown.join(', ')}. Available: ${available.join(', ')}`);
+  process.exit(2);
+}
+const fixtures = available.filter((f) => !only?.length || only.includes(f));
+if (!fixtures.length) {
+  console.error('No fixtures selected.');
+  process.exit(2);
+}
 const failures = [];
 
 for (const fixture of fixtures) {
@@ -98,6 +118,7 @@ for (const fixture of fixtures) {
         '--user-data-dir', userData,
         '--disable-workspace-trust',
         '--disable-gpu',
+        '--no-sandbox',
       ],
     });
     console.log(`PASS ${fixture}`);

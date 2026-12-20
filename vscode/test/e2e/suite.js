@@ -103,31 +103,36 @@ const fixtures = {
     log(`a completes ${aNames.join(',')}; b completes ${bNames.join(',')}`);
 
     // number = alphaOnly(number) and string = betaOnly(string): clean only if each project has its own Values type.
-    const a2 = await settledDiagnostics(a.uri);
+    await settledDiagnostics(a.uri);
     assert.deepEqual(summary(a.uri), [], 'a/main.ct diagnostics');
     assert.deepEqual(summary(b.uri), [], 'b/main.ct diagnostics');
-    assert.ok(a2.length === 0);
     log('no diagnostics in either project');
   },
 
   async dev(ws) {
     const main = await open(ws, 'main.ct');
     const dev = await open(ws, 'dev.ct');
-    const hover = await waitHover(dev.uri, at(dev.doc, 'dev(', 1), 'dev');
+    const hover = await waitHover(dev.uri, at(dev.doc, 'dev(', 1), 'function dev');
     log(`hover dev in dev.ct: ${hover.replace(/\s+/g, ' ').slice(0, 60)}`);
 
     const mainDiag = await waitFor('"dev" undefined in main.ct', () =>
       vscode.languages.getDiagnostics(main.uri).find((d) => codeOf(d) === 2304 && d.message.includes("'dev'")),
     );
     log(`main.ct: ${mainDiag.message}`);
-    const devDiags = await settledDiagnostics(dev.uri);
+    await settledDiagnostics(dev.uri);
     assert.deepEqual(summary(dev.uri), [], 'dev.ct diagnostics');
-    assert.ok(devDiags.length === 0);
   },
 
   async 'missing-package'(ws) {
-    // Warm up the project first: the stamp file that triggers the refresh after
-    // the download is only watched once TypeScript has opened the project.
+    // TEMPORARY: warm-up workaround for a lost stamp-touch race in ct's content
+    // mapper. A download that finishes before TypeScript has registered its
+    // watcher on the mapper's stamp file is never noticed, so the import stays
+    // at "downloading" forever. This is being fixed in cloudticon/ct (the mapper
+    // will re-touch the stamp with backoff until TypeScript reopens). Once a ct
+    // with that fix is on master, delete warmup.ct, the warm-up lines and the
+    // sleep below, and open main.ct directly.
+    // The 2 s sleep gives TypeScript time to register the stamp watcher after
+    // the project opened (the hover only proves the project answers requests).
     const warm = await open(ws, 'warmup.ct');
     await waitHover(warm.uri, at(warm.doc, 'Values', 1), 'CtValues');
     await sleep(2000);
@@ -153,8 +158,7 @@ const fixtures = {
 
     const diags = await settledDiagnostics(uri);
     assert.equal(diags.length, 1, `after download: ${summary(uri).join(' | ')}`);
-    const hover = await waitHover(uri, at(doc, 'Values.port', 1), 'CtValues');
-    assert.ok(hover);
+    await waitHover(uri, at(doc, 'Values.port', 1), 'CtValues');
   },
 };
 
