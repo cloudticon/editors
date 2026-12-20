@@ -31,11 +31,12 @@ export enum ConfigurationTarget {
 }
 
 export const Uri = {
-  parse: (value: string) => ({ toString: () => value }),
+  parse: (value: string) => ({ toString: () => value, fsPath: value.replace(/^file:\/\//, '') }),
 };
 
 const trustGranted = new EventEmitter<void>();
 const configurationChanged = new EventEmitter<{ affectsConfiguration(section: string): boolean }>();
+const extensionsChanged = new EventEmitter<void>();
 
 export const mock = {
   trusted: true,
@@ -46,6 +47,11 @@ export const mock = {
   textDocuments: [] as { languageId: string }[],
   registration: { dispose: vi.fn() },
   api: { registerContentMappers: vi.fn() } as Record<string, unknown>,
+  /** Whether the TypeScript 7 extension is in the extension host (getExtension finds it). */
+  ts7Installed: true,
+  /** Makes the TypeScript 7 extension's activate() reject with this error. */
+  ts7ActivateError: undefined as Error | undefined,
+  output: { appendLine: vi.fn(), show: vi.fn(), dispose: vi.fn() },
   configUpdate: vi.fn(),
   /** Answer the next information message with this button title. */
   infoAnswer: undefined as string | undefined,
@@ -54,7 +60,7 @@ export const mock = {
 export const window = {
   showInformationMessage: vi.fn(async () => mock.infoAnswer),
   showWarningMessage: vi.fn(async () => undefined),
-  createOutputChannel: vi.fn(() => ({ appendLine: vi.fn(), dispose: vi.fn() })),
+  createOutputChannel: vi.fn(() => mock.output),
 };
 
 export const workspace = {
@@ -79,8 +85,16 @@ export const workspace = {
 
 export const extensions = {
   getExtension: vi.fn((id: string) =>
-    id === 'TypeScriptTeam.native-preview' ? { activate: async () => mock.api } : undefined,
+    id === 'TypeScriptTeam.native-preview' && mock.ts7Installed
+      ? {
+          activate: async () => {
+            if (mock.ts7ActivateError) throw mock.ts7ActivateError;
+            return mock.api;
+          },
+        }
+      : undefined,
   ),
+  onDidChange: extensionsChanged.event,
 };
 
 export const env = { openExternal: vi.fn(async () => true) };
@@ -97,6 +111,12 @@ export function grantTrust() {
   trustGranted.fire();
 }
 
+/** Sets whether the TypeScript 7 extension is present and fires extensions.onDidChange. */
+export function changeExtensions(ts7Installed: boolean) {
+  mock.ts7Installed = ts7Installed;
+  extensionsChanged.fire();
+}
+
 export function reset() {
   vi.clearAllMocks();
   // Drop answers queued with mockResolvedValueOnce that a failed test left behind.
@@ -111,4 +131,7 @@ export function reset() {
   mock.api = { registerContentMappers: vi.fn(() => mock.registration) };
   mock.configUpdate = vi.fn(async (key: string, value: unknown) => changeSetting(key, value));
   mock.infoAnswer = undefined;
+  mock.ts7Installed = true;
+  mock.ts7ActivateError = undefined;
+  mock.output = { appendLine: vi.fn(), show: vi.fn(), dispose: vi.fn() };
 }

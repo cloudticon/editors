@@ -7,7 +7,7 @@ Editor support for [ct](https://github.com/cloudticon/ct) packages (`.ct` files)
 ## Requirements
 
 - VS Code 1.126 or newer.
-- The TypeScript 7 extension [`TypeScriptTeam.native-preview`](https://marketplace.visualstudio.com/items?itemName=TypeScriptTeam.native-preview). It is installed automatically as a dependency, and it turns TypeScript 7 on at its first run. If it is still off, the extension offers to turn it on.
+- The TypeScript 7 extension [`TypeScriptTeam.native-preview`](https://marketplace.visualstudio.com/items?itemName=TypeScriptTeam.native-preview). It is installed together with this extension as part of its extension pack, and it turns TypeScript 7 on at its first run. If it is still off, the extension offers to turn it on.
 - `ct` with `ct content-mapper` (a ct release newer than v0.1.0-beta.3, see [releases](https://github.com/cloudticon/ct/releases)) on your `PATH`, or its location in the `ct.path` setting.
 - A trusted workspace: IntelliSense runs `ct`. Colors work without trust.
 
@@ -15,7 +15,7 @@ Troubleshooting (one entry per message the extension shows) is in the [extension
 
 ## Cursor, VSCodium and other editors
 
-The extension is published on the VS Code Marketplace only, not on Open VSX: `TypeScriptTeam.native-preview` is not on Open VSX yet, so the dependency cannot be met there. Installing the `.vsix` from a [GitHub release](https://github.com/cloudticon/editors/releases) in Cursor or VSCodium gives syntax colors only. This will be revisited when the official TypeScript 7 extension appears on Open VSX.
+The extension is published on the VS Code Marketplace only, not on Open VSX: `TypeScriptTeam.native-preview` is not on Open VSX yet, so the extension pack cannot install it there. Installing the `.vsix` from a [GitHub release](https://github.com/cloudticon/editors/releases) in Cursor or VSCodium gives syntax colors only. This will be revisited when the official TypeScript 7 extension appears on Open VSX.
 
 ## Development
 

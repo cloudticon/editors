@@ -13,6 +13,7 @@ const INSTALL_CT = 'Install ct';
 const UPDATE_CT = 'Update ct';
 const MANAGE_TRUST = 'Manage Workspace Trust';
 const OPEN_SETTING = 'Open Setting';
+const SHOW_OUTPUT = 'Show Output';
 
 export const timing = {
   /**
@@ -21,6 +22,13 @@ export const timing = {
    * by itself, without awaiting the write; the prompt must not race it.
    */
   ts7PromptDelayMs: 3000,
+  /**
+   * How long to wait for the TypeScript 7 extension to appear in the extension
+   * host before warning that it is missing. VS Code enables it only after
+   * workspace trust is granted (it does not support Restricted Mode), so it can
+   * show up shortly after our own refresh; extensions.onDidChange then retries.
+   */
+  ts7ExtensionGraceMs: 5000,
 };
 
 /** The part of the TypeScript 7 extension's API this extension uses. */
@@ -47,10 +55,15 @@ class Controller implements vscode.Disposable {
   /** Messages already shown in this window, so each appears once. */
   private readonly shown = new Set<string>();
   private queue: Promise<void> = Promise.resolve();
+  private disposed = false;
+  /** Waiting for the TypeScript 7 extension to appear: 'over' once the grace period ended. */
+  private ts7Grace: 'none' | 'waiting' | 'over' = 'none';
+  private ts7GraceTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly context: vscode.ExtensionContext) {
     this.disposables.push(
       vscode.workspace.onDidGrantWorkspaceTrust(() => void this.refresh()),
+      vscode.extensions.onDidChange(() => void this.refresh()),
       vscode.workspace.onDidChangeConfiguration((e) => {
         if (e.affectsConfiguration('ct.path')) {
           void this.refresh({ ctPathChanged: true });
@@ -72,20 +85,35 @@ class Controller implements vscode.Disposable {
         this.unregister();
         this.shown.delete('ct-missing');
         this.shown.delete('ct-too-old');
+        this.shown.delete('ct-failed');
       }
       await this.update();
     };
     this.queue = this.queue.then(step, step);
-    return this.queue.catch((err: unknown) => this.log.appendLine(`error: ${String(err)}`));
+    return this.queue.catch((err: unknown) => {
+      this.log.appendLine(`error: ${err instanceof Error && err.stack ? err.stack : String(err)}`);
+      this.once('start-error', () =>
+        vscode.window
+          .showWarningMessage(
+            'Cloudticon: could not start .ct IntelliSense — see the Cloudticon output channel',
+            SHOW_OUTPUT,
+          )
+          .then((answer) => {
+            if (answer === SHOW_OUTPUT) this.log.show();
+          }),
+      );
+    });
   }
 
   dispose(): void {
+    this.disposed = true;
+    clearTimeout(this.ts7GraceTimer);
     this.unregister();
     for (const d of this.disposables) d.dispose();
   }
 
   private async update(): Promise<void> {
-    if (this.registration) return;
+    if (this.disposed || this.registration) return;
     const jsTs = vscode.workspace.getConfiguration('js/ts');
     const state = readiness({
       trusted: vscode.workspace.isTrusted,
@@ -134,6 +162,7 @@ class Controller implements vscode.Disposable {
     if (this.context.workspaceState.get(TS7_PROMPT_SHOWN_KEY)) return;
     if (!(await hasCtFiles())) return;
     await new Promise((resolve) => setTimeout(resolve, timing.ts7PromptDelayMs));
+    if (this.disposed) return;
     if (ts7Enabled()) return; // the refresh queued by the configuration change registers
     await this.context.workspaceState.update(TS7_PROMPT_SHOWN_KEY, true);
     this.log.appendLine('offering to turn on TypeScript 7');
@@ -159,9 +188,10 @@ class Controller implements vscode.Disposable {
 
   private async register(): Promise<void> {
     const setting = vscode.workspace.getConfiguration('ct').get<string>('path', '');
-    const ctPath = await findCt(setting);
-    const probe = ctPath ? await probeCt(ctPath) : 'missing';
-    if (!ctPath || probe === 'missing') {
+    const workspaceFolder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const ctPath = await findCt(setting, { workspaceFolder });
+    const probe = ctPath ? await probeCt(ctPath) : { status: 'missing' as const };
+    if (!ctPath || probe.status === 'missing') {
       this.log.appendLine(`ct not found (ct.path: ${JSON.stringify(setting)})`);
       const where = setting?.trim() ? `at ${setting.trim()} (setting ct.path)` : 'on PATH';
       this.warn(
@@ -172,7 +202,14 @@ class Controller implements vscode.Disposable {
       );
       return;
     }
-    if (probe === 'too-old') {
+    if (probe.status === 'failed') {
+      this.log.appendLine(`${ctPath} content-mapper --probe failed: ${probe.error}`);
+      this.once('ct-failed', () =>
+        vscode.window.showWarningMessage(`ct did not answer \`ct content-mapper --probe\`: ${probe.error}`),
+      );
+      return;
+    }
+    if (probe.status === 'too-old') {
       this.log.appendLine(`${ctPath} does not support ct content-mapper`);
       this.warn(
         'ct-too-old',
@@ -183,18 +220,54 @@ class Controller implements vscode.Disposable {
       return;
     }
 
-    const api = (await vscode.extensions.getExtension(TS7_EXTENSION_ID)?.activate()) as Partial<Ts7Api> | undefined;
+    const ts7 = vscode.extensions.getExtension(TS7_EXTENSION_ID);
+    if (!ts7) {
+      this.ts7Absent();
+      return;
+    }
+    let api: Partial<Ts7Api> | undefined;
+    try {
+      api = (await ts7.activate()) as Partial<Ts7Api> | undefined;
+    } catch (err) {
+      throw new Error(`activating ${TS7_EXTENSION_ID} failed: ${String(err)}`, { cause: err });
+    }
+    if (this.disposed) return;
     if (typeof api?.registerContentMappers !== 'function') {
-      this.once('ts7-api', () =>
-        vscode.window.showWarningMessage(
-          `IntelliSense for .ct files needs the TypeScript 7 extension (${TS7_EXTENSION_ID}) with content mapper support. Install or update it.`,
-        ),
-      );
+      this.log.appendLine(`${TS7_EXTENSION_ID} has no registerContentMappers API`);
+      this.warnTs7Missing();
       return;
     }
     const version = await ctVersion(ctPath);
     this.registration = api.registerContentMappers(this.context.extension.id, [buildContribution(ctPath, version)]);
     this.log.appendLine(`registered content mapper: ${ctPath} content-mapper (ct ${version})`);
+  }
+
+  /**
+   * The TypeScript 7 extension is not in the extension host. It may still
+   * appear (VS Code enables it after trust is granted, or the user installs
+   * it): extensions.onDidChange refreshes then. Warn only when it is still
+   * absent after the grace period.
+   */
+  private ts7Absent(): void {
+    this.log.appendLine(`${TS7_EXTENSION_ID} is not installed or not enabled`);
+    if (this.ts7Grace === 'over') {
+      this.warnTs7Missing();
+      return;
+    }
+    if (this.ts7Grace === 'waiting') return;
+    this.ts7Grace = 'waiting';
+    this.ts7GraceTimer = setTimeout(() => {
+      this.ts7Grace = 'over';
+      if (!this.disposed) void this.refresh();
+    }, timing.ts7ExtensionGraceMs);
+  }
+
+  private warnTs7Missing(): void {
+    this.once('ts7-api', () =>
+      vscode.window.showWarningMessage(
+        `IntelliSense for .ct files needs the TypeScript 7 extension (${TS7_EXTENSION_ID}) with content mapper support. Install or update it.`,
+      ),
+    );
   }
 
   private unregister(): void {

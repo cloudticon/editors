@@ -31,7 +31,7 @@
   "categories": [
     "Programming Languages"
   ],
-  "extensionDependencies": [
+  "extensionPack": [
     "TypeScriptTeam.native-preview"
   ],
   "activationEvents": [
@@ -80,7 +80,7 @@
           "type": "string",
           "default": "",
           "scope": "machine-overridable",
-          "markdownDescription": "Path to the `ct` binary. Leave empty to find `ct` on `PATH`. It must support `ct content-mapper`."
+          "markdownDescription": "Path to the `ct` binary. Leave empty to find `ct` on `PATH`. A leading `~` is your home directory; a relative path is resolved against the first workspace folder. It must support `ct content-mapper`."
         }
       }
     }
