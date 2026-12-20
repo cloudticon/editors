@@ -18,10 +18,10 @@ All ct-specific work is done by your installed `ct` (`ct content-mapper`), which
 - **VS Code 1.126 or newer.**
 - **The TypeScript 7 extension** ([`TypeScriptTeam.native-preview`](https://marketplace.visualstudio.com/items?itemName=TypeScriptTeam.native-preview)). It is installed automatically with this extension.
 - **TypeScript 7 turned on** (setting `js/ts.experimental.useTsgo`). When a folder has `.ct` files and TypeScript 7 is off, the extension offers to turn it on for the workspace with one click.
-- **ct with `ct content-mapper`** on your `PATH`, or set **`ct.path`** to the binary. Check with `ct content-mapper --probe`, which prints `content-mapper 1`. [Install ct](https://github.com/cloudticon/ct#install).
+- **ct with `ct content-mapper`** on your `PATH`, or set **`ct.path`** to the binary. Check with `ct content-mapper --probe`, which prints `content-mapper 1`. A ct release newer than v0.1.0-beta.3 is needed ([releases](https://github.com/cloudticon/ct/releases)); [install ct](https://github.com/cloudticon/ct#install).
 - **A trusted workspace.** IntelliSense runs `ct`, so it only works in folders you trust.
 
-Not on the Marketplace (Cursor, VSCodium, Open VSX): the TypeScript 7 extension is not available there, so you get syntax colors only.
+Cursor and VSCodium (Open VSX): this extension is published on the VS Code Marketplace only. The TypeScript 7 extension is Marketplace-only too, so installing the `.vsix` from a [GitHub release](https://github.com/cloudticon/editors/releases) gives syntax colors only.
 
 ## Settings
 
