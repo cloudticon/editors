@@ -39,7 +39,7 @@ CT_BIN=/path/to/ct xvfb-run -a npm run test:e2e  # Linux (needs xvfb)
 
 The workflow `.github/workflows/release.yml` runs on a `v*` tag: it checks that the tag equals `vscode/package.json` `version`, runs the tests, packages the `.vsix`, publishes it to the Marketplace as `cloudticon.cloudticon-ct` and attaches it to the GitHub release.
 
-1. Once: add the secret `VSCE_PAT` (a Marketplace personal access token for the `cloudticon` publisher) to `cloudticon/editors`.
+1. Once: add the secret `VSCE_PAT` to `cloudticon/editors`. It is an Azure DevOps personal access token of a member of the `cloudticon` Marketplace publisher, created with **Organization: All accessible organizations** and the scope **Marketplace › Manage** (a token limited to one organization is rejected with 401).
 2. Bump `version` in `vscode/package.json` and merge it to `master`.
 3. Tag the commit `vX.Y.Z` (the same version) on `master` and push the tag.
 4. After the first release: archive `cloudticon/ct-vscode` on GitHub, after adding a README pointer to `cloudticon/editors`.
