@@ -124,18 +124,6 @@ const fixtures = {
   },
 
   async 'missing-package'(ws) {
-    // TEMPORARY: warm-up workaround for a lost stamp-touch race in ct's content
-    // mapper. A download that finishes before TypeScript has registered its
-    // watcher on the mapper's stamp file is never noticed, so the import stays
-    // at "downloading" forever. This is being fixed in cloudticon/ct (the mapper
-    // will re-touch the stamp with backoff until TypeScript reopens). Once a ct
-    // with that fix is on master, delete warmup.ct, the warm-up lines and the
-    // sleep below, and open main.ct directly.
-    // The 2 s sleep gives TypeScript time to register the stamp watcher after
-    // the project opened (the hover only proves the project answers requests).
-    const warm = await open(ws, 'warmup.ct');
-    await waitHover(warm.uri, at(warm.doc, 'Values', 1), 'CtValues');
-    await sleep(2000);
     const { uri, doc } = await open(ws, 'main.ct');
     const t0 = Date.now();
     const seen = [];
