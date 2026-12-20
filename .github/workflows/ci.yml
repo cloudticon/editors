@@ -26,3 +26,35 @@ jobs:
         with:
           name: cloudticon-ct-vsix
           path: vscode/*.vsix
+
+  e2e:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vscode
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: cloudticon/ct
+          ref: master
+          path: ct-src
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ct-src/go.mod
+          cache-dependency-path: ct-src/go.sum
+      - run: go build -o "$RUNNER_TEMP/ct" ./cmd/ct
+        working-directory: ct-src
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: vscode/package-lock.json
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: vscode/.vscode-test
+          key: vscode-e2e-${{ runner.os }}-${{ hashFiles('vscode/test/e2e/run.mjs') }}
+      - run: xvfb-run -a npm run test:e2e
+        env:
+          CT_BIN: ${{ runner.temp }}/ct
