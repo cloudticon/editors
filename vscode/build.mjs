@@ -5,7 +5,7 @@ const options = {
   outfile: 'out/extension.js',
   bundle: true,
   platform: 'node',
-  target: 'node20',
+  target: 'node22',
   format: 'cjs',
   external: ['vscode'],
   sourcemap: true,
