@@ -1,0 +1,2 @@
+export const alpha = Values.alphaOnly;
+export const check: number = Values.alphaOnly;

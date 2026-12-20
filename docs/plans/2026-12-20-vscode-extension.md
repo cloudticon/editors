@@ -22,7 +22,7 @@
 
 1. **VS Code only for now**; the repository layout (`vscode/`, `e2e/`) leaves room for Neovim/Zed later.
 2. **Build new, don't patch** the tsserver-plugin extension.
-3. **TypeScript comes from `extensionDependencies: ["TypeScriptTeam.native-preview"]`**, not bundled.
+3. **TypeScript comes from `TypeScriptTeam.native-preview`**, not bundled. It is listed in `extensionPack`, not `extensionDependencies` (amended after the final review): native-preview does not support untrusted workspaces, and a hard dependency on it made VS Code disable this extension in Restricted Mode, breaking Decision 6. The extension checks at runtime that the TS 7 API is there.
 4. **ct is the user's installed binary** (`ct.path` setting, else `PATH`). Missing ct → warning with the install link; ct without content-mapper → warning with the update link.
 5. **Packages missing from the cache are fetched by the mapper in the background** (the user sees a "downloading" diagnostic). A failure shows the error at the import and is retried automatically.
 6. **Untrusted workspace:** `capabilities.untrustedWorkspaces.supported = "limited"`. Colors work; the extension shows one info message explaining that IntelliSense needs trust (content mappers only run in trusted workspaces).
@@ -54,7 +54,7 @@ Results in `docs/spike-2026-12.md`. Consequences for the tasks below: `engines.v
 
 - [ ] **Step 1:** Write vitest tests with the `vscode` module mocked: `buildsContribution` (exact object from Architecture), `warnsOnOldCt`, `warnsWhenCtMissing`, `doesNotRunCtWhenUntrusted`, `explainsDisabledContentMappers`, `showsEnableTs7Prompt` (Decision 8: prompt shown once per workspace when `.ct` files exist and TS 7 is off; "Enable" writes `js/ts.experimental.useTsgo: true` at workspace scope).
 - [ ] **Step 2:** Run `npm test`, see FAIL. Implement. Run, see PASS.
-- [ ] **Step 3:** `package.json`: `contributes.languages` (`id: "ct"`, `.ct`, icon), `grammars`, `configuration` (`ct.path`), `extensionDependencies`, `capabilities.untrustedWorkspaces`. No `typescriptServerPlugins`.
+- [ ] **Step 3:** `package.json`: `contributes.languages` (`id: "ct"`, `.ct`, icon), `grammars`, `configuration` (`ct.path`), `extensionPack` (see Decision 3), `capabilities.untrustedWorkspaces`. No `typescriptServerPlugins`.
 - [ ] **Step 4:** Commit `Add VS Code extension for ct on TypeScript 7`.
 
 ### Task 3: End-to-end check in real VS Code

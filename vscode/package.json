@@ -1,0 +1,104 @@
+{
+  "name": "cloudticon-ct",
+  "displayName": "Cloudticon",
+  "description": "IntelliSense, type errors and go-to-definition for ct (.ct) files, served by TypeScript 7 through ct content-mapper",
+  "version": "0.1.0",
+  "publisher": "cloudticon",
+  "icon": "media/ct-icon.png",
+  "license": "MIT",
+  "preview": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cloudticon/editors"
+  },
+  "homepage": "https://github.com/cloudticon/ct",
+  "bugs": {
+    "url": "https://github.com/cloudticon/editors/issues"
+  },
+  "keywords": [
+    "kubernetes",
+    "k8s",
+    "cloudticon",
+    "ct",
+    "manifests",
+    "typescript",
+    "devops",
+    "infrastructure-as-code"
+  ],
+  "engines": {
+    "vscode": "^1.126.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "extensionPack": [
+    "TypeScriptTeam.native-preview"
+  ],
+  "activationEvents": [
+    "onLanguage:ct",
+    "workspaceContains:**/*.ct"
+  ],
+  "main": "./out/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Syntax colors work everywhere. IntelliSense for .ct files runs ct, so it needs a trusted workspace.",
+      "restrictedConfigurations": [
+        "ct.path"
+      ]
+    }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "ct",
+        "extensions": [
+          ".ct"
+        ],
+        "aliases": [
+          "Cloudticon Template",
+          "ct"
+        ],
+        "icon": {
+          "light": "./media/ct-file-icon.svg",
+          "dark": "./media/ct-file-icon.svg"
+        },
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "ct",
+        "scopeName": "source.ct",
+        "path": "./syntaxes/ct.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "Cloudticon",
+      "properties": {
+        "ct.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "markdownDescription": "Path to the `ct` binary. Leave empty to find `ct` on `PATH`. A leading `~` is your home directory; a relative path is resolved against the first workspace folder. It must support `ct content-mapper`."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc --noEmit -p . && node build.mjs",
+    "watch": "node build.mjs --watch",
+    "test": "vitest run",
+    "vscode:prepublish": "npm run compile",
+    "test:e2e": "npm run compile && node test/e2e/run.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "@types/vscode": "~1.125.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^3.9.2",
+    "esbuild": "^0.28.2",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.12"
+  }
+}

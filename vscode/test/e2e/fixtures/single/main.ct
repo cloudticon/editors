@@ -1,0 +1,5 @@
+import { webApp } from "github.com/cloudticon/k8s-factories@master";
+
+export const values = Values;
+webApp({ name: Release.name, image: "nginx", port: Values.port });
+webApp({ name: "bad", image: "nginx", port: "80" });
