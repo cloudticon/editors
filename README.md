@@ -8,7 +8,7 @@ Editor support for [ct](https://github.com/cloudticon/ct) packages (`.ct` files)
 
 - VS Code 1.126 or newer.
 - The TypeScript 7 extension [`TypeScriptTeam.native-preview`](https://marketplace.visualstudio.com/items?itemName=TypeScriptTeam.native-preview). It is installed together with this extension as part of its extension pack, and it turns TypeScript 7 on at its first run. If it is still off, the extension offers to turn it on.
-- `ct` with `ct content-mapper` (a ct release newer than v0.1.0-beta.3, see [releases](https://github.com/cloudticon/ct/releases)) on your `PATH`, or its location in the `ct.path` setting.
+- `ct` with `ct content-mapper` (ct v0.1.0-beta.5 or newer, see [releases](https://github.com/cloudticon/ct/releases)) on your `PATH`, or its location in the `ct.path` setting.
 - A trusted workspace: IntelliSense runs `ct`. Colors work without trust.
 
 Troubleshooting (one entry per message the extension shows) is in the [extension README](vscode/README.md#troubleshooting).
