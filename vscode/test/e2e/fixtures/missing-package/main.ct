@@ -1,4 +1,7 @@
-import { webApp } from "github.com/cloudticon/k8s-factories@master";
+// Imports a real package that is not in the cache, so the mapper downloads it.
+// Only resolution matters here, not the package's API, which may change.
+import * as factories from "github.com/cloudticon/k8s-factories@master";
 
-webApp({ name: Release.name, image: "nginx", port: Values.port });
-webApp({ name: "bad", image: "nginx", port: "80" });
+export const exported = Object.keys(factories);
+export const port: number = Values.port;
+export const bad: number = "80";
